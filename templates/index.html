@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>OpenStreetMap с Python‑геокодированием</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+        #map {
+            width: 100%;
+            height: 600px;
+            margin-top: 20px;
+        }
+        .form-container {
+            max-width: 500px;
+        }
+        input[type="text"] {
+            width: 70%;
+            padding: 8px;
+            margin-right: 10px;
+        }
+        button {
+            padding: 8px 15px;
+            background: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        .error {
+            color: red;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>OpenStreetMap: где находится МКС</h1>
+
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Получаем координаты из Python
+        var latitude = {{ latitude }};
+        var longitude = {{ longitude }};
+
+        // Инициализируем карту
+        var map = L.map('map').setView([latitude, longitude], 5);
+
+        // Добавляем слой OpenStreetMap
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 19
+        }).addTo(map);
+
+        // Добавляем маркер
+        var customIcon = L.icon({
+            iconUrl: '/static/ISS_spacecraft_model_1.png',  // путь к изображению
+            iconSize: [64, 64],      // размер иконки [ширина, высота]
+            iconAnchor: [32, 32],     // точка привязки (центр)
+            popupAnchor: [0, -32]    // смещение всплывающего окна относительно иконки
+        });
+        var marker = L.marker([latitude, longitude], {
+            icon: customIcon
+        }).addTo(map);
+        marker.bindPopup(`<br>Координаты: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}`).openPopup();
+
+        // Обновляем маркер при изменении координат
+        function updateMarker() {
+            fetch('/api/v1/coordinates')
+                .then(response => response.json())
+                .then(data => {
+                    // Обновляем позицию маркера
+                    marker.setLatLng([data.latitude, data.longitude]);
+
+                    // Обновляем всплывающее окно
+                    marker.setPopupContent(
+                        `Координаты МКС: ${data.latitude.toFixed(6)}, ${data.longitude.toFixed(6)}`
+                    );
+
+                    // Центрируем карту на новых координатах
+                    map.setView([data.latitude, data.longitude], 5);
+                })
+                .catch(error => console.error('Ошибка:', error));
+        }
+
+        // Вызываем обновление каждые 10 секунд
+        setInterval(updateMarker, 10000);
+    </script>
+</body>
+</html>
